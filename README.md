@@ -1,6 +1,38 @@
 # military-radar-threat-simulato
 based on defence system
+
+```java
 import java.util.*;
+import java.util.function.Predicate;
+
+enum ThreatLevel {
+    CRITICAL, HIGH, MODERATE, LOW;
+
+    boolean isUrgent() {
+        return this == CRITICAL || this == HIGH;
+    }
+}
+
+class ConsoleInput {
+    private final Scanner sc;
+
+    ConsoleInput(Scanner sc) {
+        this.sc = sc;
+    }
+
+    String readString(String prompt) {
+        System.out.print(prompt);
+        return sc.nextLine();
+    }
+
+    int readInt(String prompt) {
+        return Integer.parseInt(readString(prompt));
+    }
+
+    double readDouble(String prompt) {
+        return Double.parseDouble(readString(prompt));
+    }
+}
 
 class RadarObject {
     int id;
@@ -17,11 +49,11 @@ class RadarObject {
         this.type = type;
     }
 
-    String threatLevel() {
-        if (distance < 20 && speed > 500) return "CRITICAL";
-        if (distance < 50 && speed > 200) return "HIGH";
-        if (distance < 100) return "MODERATE";
-        return "LOW";
+    ThreatLevel threatLevel() {
+        if (distance < 20 && speed > 500) return ThreatLevel.CRITICAL;
+        if (distance < 50 && speed > 200) return ThreatLevel.HIGH;
+        if (distance < 100) return ThreatLevel.MODERATE;
+        return ThreatLevel.LOW;
     }
 
     void display() {
@@ -30,17 +62,41 @@ class RadarObject {
     }
 }
 
+class RadarReport {
+    static void print(String header, List<RadarObject> objects, Predicate<RadarObject> filter, String emptyMessage) {
+        List<RadarObject> matches = new ArrayList<>();
+        for (RadarObject o : objects) {
+            if (filter.test(o)) matches.add(o);
+        }
+        if (matches.isEmpty()) {
+            System.out.println(emptyMessage);
+            return;
+        }
+        System.out.println(header);
+        for (RadarObject o : matches) o.display();
+    }
+}
+
 public class RadarThreatSimulator {
     static List<RadarObject> objects = new ArrayList<>();
-    static Scanner sc = new Scanner(System.in);
+    static ConsoleInput input = new ConsoleInput(new Scanner(System.in));
     static int nextId = 1;
     static final double RADAR_RANGE_KM = 150;
+
+    static final String[] MENU_OPTIONS = {
+            "1. Add Detected Object",
+            "2. Full Radar Scan (Display All)",
+            "3. Show Critical/High Threats Only",
+            "4. Simulate Time Step (objects move closer/farther)",
+            "5. Remove Object (destroyed/out of range)",
+            "0. Exit"
+    };
 
     public static void main(String[] args) {
         int choice;
         do {
             printMenu();
-            choice = Integer.parseInt(sc.nextLine());
+            choice = input.readInt("Enter choice: ");
             switch (choice) {
                 case 1 -> addObject();
                 case 2 -> scanRadar();
@@ -56,24 +112,14 @@ public class RadarThreatSimulator {
     static void printMenu() {
         System.out.println("\n===== MILITARY RADAR & THREAT DETECTION SYSTEM =====");
         System.out.println("Radar Range: " + RADAR_RANGE_KM + " km");
-        System.out.println("1. Add Detected Object");
-        System.out.println("2. Full Radar Scan (Display All)");
-        System.out.println("3. Show Critical/High Threats Only");
-        System.out.println("4. Simulate Time Step (objects move closer/farther)");
-        System.out.println("5. Remove Object (destroyed/out of range)");
-        System.out.println("0. Exit");
-        System.out.print("Enter choice: ");
+        for (String option : MENU_OPTIONS) System.out.println(option);
     }
 
     static void addObject() {
-        System.out.print("Enter Object Name: ");
-        String name = sc.nextLine();
-        System.out.print("Enter Type (Aircraft/Missile/Drone/Ship): ");
-        String type = sc.nextLine();
-        System.out.print("Enter Distance from radar (km): ");
-        double distance = Double.parseDouble(sc.nextLine());
-        System.out.print("Enter Speed (km/h, positive = approaching): ");
-        double speed = Double.parseDouble(sc.nextLine());
+        String name = input.readString("Enter Object Name: ");
+        String type = input.readString("Enter Type (Aircraft/Missile/Drone/Ship): ");
+        double distance = input.readDouble("Enter Distance from radar (km): ");
+        double speed = input.readDouble("Enter Speed (km/h, positive = approaching): ");
 
         if (distance > RADAR_RANGE_KM) {
             System.out.println("Object is outside radar range. Not tracked.");
@@ -84,30 +130,17 @@ public class RadarThreatSimulator {
     }
 
     static void scanRadar() {
-        if (objects.isEmpty()) {
-            System.out.println("No objects currently detected.");
-            return;
-        }
-        System.out.println("--- FULL RADAR SCAN ---");
-        for (RadarObject o : objects) o.display();
+        RadarReport.print("--- FULL RADAR SCAN ---", objects, o -> true,
+                "No objects currently detected.");
     }
 
     static void showCriticalThreats() {
-        boolean any = false;
-        System.out.println("--- CRITICAL / HIGH THREATS ---");
-        for (RadarObject o : objects) {
-            String t = o.threatLevel();
-            if (t.equals("CRITICAL") || t.equals("HIGH")) {
-                o.display();
-                any = true;
-            }
-        }
-        if (!any) System.out.println("No critical or high threats detected.");
+        RadarReport.print("--- CRITICAL / HIGH THREATS ---", objects, o -> o.threatLevel().isUrgent(),
+                "No critical or high threats detected.");
     }
 
     static void simulateApproach() {
-        System.out.print("Enter time elapsed (hours, e.g. 0.1): ");
-        double time = Double.parseDouble(sc.nextLine());
+        double time = input.readDouble("Enter time elapsed (hours, e.g. 0.1): ");
         for (RadarObject o : objects) {
             o.distance -= (o.speed * time) / 60.0; // approaching reduces distance
             if (o.distance < 0) o.distance = 0;
@@ -117,9 +150,9 @@ public class RadarThreatSimulator {
     }
 
     static void removeObject() {
-        System.out.print("Enter Object ID to remove: ");
-        int id = Integer.parseInt(sc.nextLine());
+        int id = input.readInt("Enter Object ID to remove: ");
         objects.removeIf(o -> o.id == id);
         System.out.println("Object removed from tracking (if existed).");
     }
 }
+```
