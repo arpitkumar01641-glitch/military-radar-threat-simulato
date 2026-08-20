@@ -1,125 +1,44 @@
 # military-radar-threat-simulato
+
 based on defence system
-import java.util.*;
 
-class RadarObject {
-    int id;
-    String name;
-    double distance;  // km from radar center
-    double speed;     // km/h, positive = approaching
-    String type;      // Aircraft, Missile, Drone, Ship
+A console radar/threat-detection simulator. The source lives in `RadarThreatSimulator.java`
+(previously it was pasted into this README, which meant it could not be compiled or reviewed).
 
-    RadarObject(int id, String name, double distance, double speed, String type) {
-        this.id = id;
-        this.name = name;
-        this.distance = distance;
-        this.speed = speed;
-        this.type = type;
-    }
+## Run
 
-    String threatLevel() {
-        if (distance < 20 && speed > 500) return "CRITICAL";
-        if (distance < 50 && speed > 200) return "HIGH";
-        if (distance < 100) return "MODERATE";
-        return "LOW";
-    }
+```bash
+javac RadarThreatSimulator.java
+java RadarThreatSimulator
+```
 
-    void display() {
-        System.out.printf("ID: %d | %-10s | Type: %-8s | Distance: %6.1f km | Speed: %6.1f km/h | Threat: %s%n",
-                id, name, type, distance, speed, threatLevel());
-    }
-}
+## Menu
 
-public class RadarThreatSimulator {
-    static List<RadarObject> objects = new ArrayList<>();
-    static Scanner sc = new Scanner(System.in);
-    static int nextId = 1;
-    static final double RADAR_RANGE_KM = 150;
+1. Add Detected Object
+2. Full Radar Scan (Display All)
+3. Show Critical/High Threats Only
+4. Simulate Time Step (objects move closer/farther)
+5. Remove Object (destroyed/out of range)
+0. Exit
 
-    public static void main(String[] args) {
-        int choice;
-        do {
-            printMenu();
-            choice = Integer.parseInt(sc.nextLine());
-            switch (choice) {
-                case 1 -> addObject();
-                case 2 -> scanRadar();
-                case 3 -> showCriticalThreats();
-                case 4 -> simulateApproach();
-                case 5 -> removeObject();
-                case 0 -> System.out.println("Radar shutting down... Jai Hind!");
-                default -> System.out.println("Invalid choice.");
-            }
-        } while (choice != 0);
-    }
+Radar range is 150 km; objects detected beyond that range are not tracked.
 
-    static void printMenu() {
-        System.out.println("\n===== MILITARY RADAR & THREAT DETECTION SYSTEM =====");
-        System.out.println("Radar Range: " + RADAR_RANGE_KM + " km");
-        System.out.println("1. Add Detected Object");
-        System.out.println("2. Full Radar Scan (Display All)");
-        System.out.println("3. Show Critical/High Threats Only");
-        System.out.println("4. Simulate Time Step (objects move closer/farther)");
-        System.out.println("5. Remove Object (destroyed/out of range)");
-        System.out.println("0. Exit");
-        System.out.print("Enter choice: ");
-    }
+## Threat levels
 
-    static void addObject() {
-        System.out.print("Enter Object Name: ");
-        String name = sc.nextLine();
-        System.out.print("Enter Type (Aircraft/Missile/Drone/Ship): ");
-        String type = sc.nextLine();
-        System.out.print("Enter Distance from radar (km): ");
-        double distance = Double.parseDouble(sc.nextLine());
-        System.out.print("Enter Speed (km/h, positive = approaching): ");
-        double speed = Double.parseDouble(sc.nextLine());
+| Level    | Condition                            |
+| -------- | ------------------------------------ |
+| CRITICAL | distance < 20 km and speed > 500 km/h |
+| HIGH     | distance < 50 km and speed > 200 km/h |
+| MODERATE | distance < 100 km                    |
+| LOW      | otherwise                            |
 
-        if (distance > RADAR_RANGE_KM) {
-            System.out.println("Object is outside radar range. Not tracked.");
-            return;
-        }
-        objects.add(new RadarObject(nextId++, name, distance, speed, type));
-        System.out.println("Object added to tracking.");
-    }
+## Input handling
 
-    static void scanRadar() {
-        if (objects.isEmpty()) {
-            System.out.println("No objects currently detected.");
-            return;
-        }
-        System.out.println("--- FULL RADAR SCAN ---");
-        for (RadarObject o : objects) o.display();
-    }
-
-    static void showCriticalThreats() {
-        boolean any = false;
-        System.out.println("--- CRITICAL / HIGH THREATS ---");
-        for (RadarObject o : objects) {
-            String t = o.threatLevel();
-            if (t.equals("CRITICAL") || t.equals("HIGH")) {
-                o.display();
-                any = true;
-            }
-        }
-        if (!any) System.out.println("No critical or high threats detected.");
-    }
-
-    static void simulateApproach() {
-        System.out.print("Enter time elapsed (hours, e.g. 0.1): ");
-        double time = Double.parseDouble(sc.nextLine());
-        for (RadarObject o : objects) {
-            o.distance -= (o.speed * time) / 60.0; // approaching reduces distance
-            if (o.distance < 0) o.distance = 0;
-        }
-        System.out.println("Simulation updated. Objects may have moved closer.");
-        scanRadar();
-    }
-
-    static void removeObject() {
-        System.out.print("Enter Object ID to remove: ");
-        int id = Integer.parseInt(sc.nextLine());
-        objects.removeIf(o -> o.id == id);
-        System.out.println("Object removed from tracking (if existed).");
-    }
-}
+* Non-numeric or blank input is reported (`'abc' is not a whole number`) and the menu is
+  redisplayed instead of the program crashing with a `NumberFormatException`.
+* Object type must be one of Aircraft/Drone/Missile/Ship (case-insensitive); distance, speed and
+  elapsed time must be finite numbers, and distance/time must not be negative.
+* Removing an unknown object ID reports the failure and lists the tracked IDs, instead of claiming
+  success.
+* If stdin closes (EOF, e.g. piped input), the radar reports the truncated prompt on stderr and
+  exits with status 1 rather than looping on an exhausted `Scanner`.
